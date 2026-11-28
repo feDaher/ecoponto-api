@@ -94,7 +94,8 @@ model User {
   disposalRecords  DisposalRecord[]
   reviews          Review[]
   auditLogs        AuditLog[]
-  categoryReviews  PointCategoryReview[] @relation("PointCategoryReviewer")
+  categoryReviews    PointCategoryReview[] @relation("PointCategoryReviewer")
+  materialWithdrawals MaterialWithdrawal[]
 
   @@index([createdAt])
 }
@@ -129,7 +130,8 @@ model CollectionPoint {
   collections     Collection[]
   disposalRecords DisposalRecord[]
   reviews         Review[]
-  categoryReviews PointCategoryReview[]
+  categoryReviews     PointCategoryReview[]
+  materialWithdrawals MaterialWithdrawal[]
 
   @@index([status, name])
   @@index([status, city, name])
@@ -151,7 +153,8 @@ model WasteCategory {
 
   points          PointCategory[]
   disposalRecords DisposalRecord[]
-  pointReviews    PointCategoryReview[]
+  pointReviews        PointCategoryReview[]
+  materialWithdrawals MaterialWithdrawal[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -354,4 +357,22 @@ model PlacesApiUsage {
   updatedAt DateTime @updatedAt
 
   @@id([sku, day])
+}
+
+// Histórico de retiradas de materiais por ponto e categoria (BE-20).
+model MaterialWithdrawal {
+  id                String   @id @default(uuid())
+  collectionPointId String
+  categoryId        String
+  weightKg          Decimal  @db.Decimal(10, 3)
+  withdrawnAt       DateTime @default(now())
+  registeredById    String?
+  notes             String?  @db.Text
+
+  collectionPoint CollectionPoint @relation(fields: [collectionPointId], references: [id])
+  category        WasteCategory   @relation(fields: [categoryId], references: [id])
+  registeredBy    User?           @relation(fields: [registeredById], references: [id], onDelete: SetNull)
+
+  @@index([collectionPointId, categoryId])
+  @@index([registeredById])
 }

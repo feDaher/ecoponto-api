@@ -53,13 +53,62 @@ export class PrismaDisposalRepository implements IDisposalRepository {
         pointId,
         categoryId,
         approvalStatus: PointCategoryApprovalStatus.APPROVED,
-        category: { active: true },
+        category: {
+          active: true,
+        },
       },
-      select: { isAccepting: true },
+      select: {
+        isAccepting: true,
+        capacityKg: true,
+      },
     });
 
     if (!link) return "NOT_ACCEPTED" as const;
-    return link.isAccepting ? ("ACCEPTING" as const) : ("PAUSED" as const);
+
+    if (!link.isAccepting) return "PAUSED" as const;
+
+    // Categorias sem limite de capacidade continuam aceitando materiais.
+    if (link.capacityKg === null || link.capacityKg === undefined) {
+      return "ACCEPTING" as const;
+    }
+
+    const [disposals, withdrawals] = await Promise.all([
+      prisma.disposalRecord.aggregate({
+        where: {
+          collectionPointId: pointId,
+          categoryId,
+          status: DisposalStatus.CONFIRMED,
+        },
+        _sum: {
+          weightKg: true,
+        },
+      }),
+
+      prisma.materialWithdrawal.aggregate({
+        where: {
+          collectionPointId: pointId,
+          categoryId,
+        },
+        _sum: {
+          weightKg: true,
+        },
+      }),
+    ]);
+
+    const confirmedKg = Number(disposals._sum.weightKg?.toString() ?? 0);
+
+    const withdrawnKg = Number(withdrawals._sum.weightKg?.toString() ?? 0);
+
+    // Comparação em gramas para evitar imprecisão decimal.
+    const stockGrams = Math.max(0, Math.round((confirmedKg - withdrawnKg) * 1000));
+
+    const capacityGrams = Math.round(Number(link.capacityKg.toString()) * 1000);
+
+    if (stockGrams >= capacityGrams) {
+      return "FULL" as const;
+    }
+
+    return "ACCEPTING" as const;
   }
 
   async create(data: CreateDisposalData) {

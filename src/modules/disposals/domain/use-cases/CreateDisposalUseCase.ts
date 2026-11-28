@@ -13,6 +13,7 @@ export interface CreateDisposalInput {
 }
 
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
+
 // A disposal is logged around the time of the delivery; older dates would let points be farmed
 // for deliveries nobody can check anymore.
 export const MAX_BACKDATE_DAYS = 30;
@@ -47,7 +48,7 @@ export class CreateDisposalUseCase {
 
     const point = await this.disposalRepository.findPoint(input.collectionPointId);
 
-    // A point that is not approved is invisible on the map, so it does not exist for citizens.
+    // A point that is not approved is invisible on the map.
     if (!point || point.status !== CollectionPointStatus.APPROVED) {
       throw new AppError("Collection point not found", 404);
     }
@@ -63,12 +64,16 @@ export class CreateDisposalUseCase {
       category.id,
     );
 
+    if (receptionStatus === "NOT_ACCEPTED") {
+      throw new AppError("This collection point does not accept this waste category", 422);
+    }
+
     if (receptionStatus === "PAUSED") {
       throw new AppError("This collection point has paused reception for this waste category", 422);
     }
 
-    if (receptionStatus === "NOT_ACCEPTED") {
-      throw new AppError("This collection point does not accept this waste category", 422);
+    if (receptionStatus === "FULL") {
+      throw new AppError("Collection point capacity reached", 422);
     }
 
     // Starts PENDING with 0 points: points only exist once the collector confirms the delivery.
