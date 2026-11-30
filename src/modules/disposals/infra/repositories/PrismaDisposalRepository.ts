@@ -1,6 +1,10 @@
-import { PointCategoryApprovalStatus, Role } from "../../../../generated/prisma/enums";
 import { prisma } from "../../../../config/prisma";
 import type { Prisma } from "../../../../generated/prisma/client";
+import {
+  DisposalStatus,
+  PointCategoryApprovalStatus,
+  Role,
+} from "../../../../generated/prisma/enums";
 import type { Disposal, DisposalSummary } from "../../domain/entities/Disposal";
 import type {
   CreateDisposalData,
@@ -8,7 +12,6 @@ import type {
   IDisposalRepository,
   ListDisposalsParams,
 } from "../../domain/repositories/IDisposalRepository";
-import { DisposalStatus } from "../../../../generated/prisma/enums";
 
 const baseInclude = {
   collectionPoint: {
@@ -44,12 +47,10 @@ export class PrismaDisposalRepository implements IDisposalRepository {
       select: { id: true, collectorId: true, status: true },
     });
   }
-  async findCitizen(id: string): Promise<boolean> {
+
+  async isActiveCitizen(id: string): Promise<boolean> {
     const citizen = await prisma.user.findFirst({
-      where: {
-        id,
-        role: Role.CITIZEN,
-      },
+      where: { id, role: Role.CITIZEN, isBlocked: false },
       select: { id: true },
     });
 
@@ -79,10 +80,7 @@ export class PrismaDisposalRepository implements IDisposalRepository {
   }
 
   async findById(id: string) {
-    const row = await prisma.disposalRecord.findUnique({
-      where: { id },
-      include: withCitizen,
-    });
+    const row = await prisma.disposalRecord.findUnique({ where: { id }, include: withCitizen });
     return row ? toEntity(row) : null;
   }
 

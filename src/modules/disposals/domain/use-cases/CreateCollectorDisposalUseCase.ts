@@ -1,24 +1,28 @@
-import { CollectionPointStatus } from "../../../../generated/prisma/enums";
+import type { ReceiptDestination } from "../../../../generated/prisma/enums";
 import { AppError } from "../../../../shared/errors/AppError";
+import { assertOwner, type Principal } from "../../../../shared/security/access-policy";
 import type { IWasteCategoryRepository } from "../../../waste-categories/domain/repositories/IWasteCategoryRepository";
-import { roundWeight } from "../rules/points-rules";
 import type { IDisposalRepository } from "../repositories/IDisposalRepository";
+import { validateDisposalIntake } from "./disposal-intake";
 
 export interface CreateCollectorDisposalInput {
-  collectorId: string;
-  citizenId?: string | null;
-  donorName?: string | null;
-  destination?: string | null;
+  collector: Principal;
   collectionPointId: string;
   categoryId: string;
   weightKg: number;
   disposedAt?: Date;
+  /** Registered donor: the disposal goes to their history and can earn points. */
+  citizenId?: string;
+  /** Unregistered donor: optional name printed on the receipt. Never together with citizenId. */
+  donorName?: string;
+  destination?: ReceiptDestination;
 }
 
-const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
-const MAX_BACKDATE_DAYS = 30;
-const MAX_BACKDATE_MS = MAX_BACKDATE_DAYS * 24 * 60 * 60 * 1000;
-
+/**
+ * Counter receipt (INT-10): the collector logs a delivery received at their own point, for a
+ * registered citizen or an anonymous donor. Same rules as a citizen's log, and it also starts
+ * PENDING with 0 points: the confirmation (PATCH /disposals/:id/status) is what credits points.
+ */
 export class CreateCollectorDisposalUseCase {
   constructor(
     private readonly disposalRepository: IDisposalRepository,
@@ -26,70 +30,30 @@ export class CreateCollectorDisposalUseCase {
   ) {}
 
   async execute(input: CreateCollectorDisposalInput) {
-    const now = Date.now();
-    const disposedAt = input.disposedAt ?? new Date(now);
-
-    if (disposedAt.getTime() > now + FUTURE_TOLERANCE_MS) {
-      throw new AppError("Disposal date cannot be in the future", 400);
+    if (input.citizenId && input.donorName) {
+      throw new AppError("Send citizenId or donorName, not both", 400);
     }
 
-    if (disposedAt.getTime() < now - MAX_BACKDATE_MS) {
-      throw new AppError(
-        `Disposal date cannot be more than ${MAX_BACKDATE_DAYS} days in the past`,
-        400,
-      );
-    }
-
-    const weightKg = roundWeight(input.weightKg);
-
-    if (weightKg <= 0) {
-      throw new AppError("Weight must be greater than zero", 400);
-    }
-
-    const point = await this.disposalRepository.findPoint(input.collectionPointId);
-
-    if (!point || point.status !== CollectionPointStatus.APPROVED) {
-      throw new AppError("Collection point not found", 404);
-    }
-
-    if (point.collectorId !== input.collectorId) {
-      throw new AppError("You do not manage this collection point", 403);
-    }
-
-    const category = await this.wasteCategoryRepository.findById(input.categoryId);
-
-    if (!category) {
-      throw new AppError("Waste category not found", 404);
-    }
-
-    const receptionStatus = await this.disposalRepository.getPointCategoryReceptionStatus(
-      point.id,
-      category.id,
+    const intake = await validateDisposalIntake(
+      { disposals: this.disposalRepository, wasteCategories: this.wasteCategoryRepository },
+      input,
+      (point) =>
+        assertOwner(
+          input.collector,
+          point.collectorId,
+          "You can only register receipts at your own collection points",
+        ),
     );
 
-    if (receptionStatus === "PAUSED") {
-      throw new AppError("This collection point has paused reception for this waste category", 422);
-    }
-
-    if (receptionStatus === "NOT_ACCEPTED") {
-      throw new AppError("This collection point does not accept this waste category", 422);
-    }
-
-    if (input.citizenId && !(await this.disposalRepository.findCitizen(input.citizenId))) {
+    if (input.citizenId && !(await this.disposalRepository.isActiveCitizen(input.citizenId))) {
       throw new AppError("Citizen not found", 404);
     }
 
-    const donorName = input.donorName?.trim() || null;
-    const destination = input.destination?.trim() || null;
-
     return this.disposalRepository.create({
+      ...intake,
       citizenId: input.citizenId ?? null,
-      donorName,
-      destination,
-      collectionPointId: point.id,
-      categoryId: category.id,
-      weightKg,
-      disposedAt,
+      donorName: input.donorName || null,
+      destination: input.destination ?? null,
     });
   }
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DisposalStatus } from "../../../generated/prisma/enums";
+import { DisposalStatus, ReceiptDestination } from "../../../generated/prisma/enums";
 import { MAX_WEIGHT_KG } from "../domain/rules/points-rules";
 
 const id = z.string().trim().min(1).max(191);
@@ -11,15 +11,27 @@ export const createDisposalSchema = z.strictObject({
   disposedAt: z.coerce.date().optional(),
 });
 
-export const createCollectorDisposalSchema = z.strictObject({
-  collectionPointId: id,
-  categoryId: id,
-  weightKg: z.number().min(0.001).max(MAX_WEIGHT_KG),
-  disposedAt: z.coerce.date().optional(),
-  citizenId: id.optional(),
-  donorName: z.string().trim().max(191).optional(),
-  destination: z.string().trim().max(191).optional(),
-});
+// Counter receipt (INT-10): a registered citizen (citizenId) or an anonymous donor (optional
+// donorName), never both. A blank donorName counts as not sent.
+export const createCollectorDisposalSchema = z
+  .strictObject({
+    collectionPointId: id,
+    categoryId: id,
+    weightKg: z.number().min(0.001).max(MAX_WEIGHT_KG),
+    disposedAt: z.coerce.date().optional(),
+    citizenId: id.optional(),
+    donorName: z
+      .string()
+      .trim()
+      .max(191)
+      .transform((name) => name.replace(/\s+/g, " ") || undefined)
+      .optional(),
+    destination: z.enum(ReceiptDestination).optional(),
+  })
+  .refine((body) => !(body.citizenId && body.donorName), {
+    message: "Send citizenId or donorName, not both",
+    path: ["donorName"],
+  });
 
 export const updateDisposalStatusSchema = z.strictObject({
   status: z.enum([DisposalStatus.CONFIRMED, DisposalStatus.CANCELLED]),

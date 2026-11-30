@@ -167,6 +167,8 @@ export class PrismaReportRepository implements IReportRepository {
       by: ["citizenId"],
       where: {
         status: DisposalStatus.CONFIRMED,
+        // Anonymous donors (INT-10 counter receipts) are not citizens that can be counted.
+        citizenId: { not: null },
         collectionPoint: { is: { collectorId } },
       },
       _min: { disposedAt: true },

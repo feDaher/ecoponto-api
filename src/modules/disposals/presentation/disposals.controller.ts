@@ -1,8 +1,8 @@
 import type { Request, Response } from "express";
 import type { z } from "zod";
 import { PrismaWasteCategoryRepository } from "../../waste-categories/infra/repositories/PrismaWasteCategoryRepository";
-import { CreateDisposalUseCase } from "../domain/use-cases/CreateDisposalUseCase";
 import { CreateCollectorDisposalUseCase } from "../domain/use-cases/CreateCollectorDisposalUseCase";
+import { CreateDisposalUseCase } from "../domain/use-cases/CreateDisposalUseCase";
 import { GetCitizenSummaryUseCase } from "../domain/use-cases/GetCitizenSummaryUseCase";
 import { GetDisposalByIdUseCase } from "../domain/use-cases/GetDisposalByIdUseCase";
 import {
@@ -11,8 +11,12 @@ import {
 } from "../domain/use-cases/ListDisposalsUseCases";
 import { UpdateDisposalStatusUseCase } from "../domain/use-cases/UpdateDisposalStatusUseCase";
 import { PrismaDisposalRepository } from "../infra/repositories/PrismaDisposalRepository";
-import type { listDisposalsQuerySchema, summaryQuerySchema } from "./disposals.validators";
-import { receiptDestinations } from "../constants/receiptDestinations";
+import { RECEIPT_DESTINATIONS } from "../domain/rules/receipt-destinations";
+import type {
+  createCollectorDisposalSchema,
+  listDisposalsQuerySchema,
+  summaryQuerySchema,
+} from "./disposals.validators";
 
 const disposalRepository = new PrismaDisposalRepository();
 const wasteCategoryRepository = new PrismaWasteCategoryRepository();
@@ -21,12 +25,10 @@ const createDisposalUseCase = new CreateDisposalUseCase(
   disposalRepository,
   wasteCategoryRepository,
 );
-
 const createCollectorDisposalUseCase = new CreateCollectorDisposalUseCase(
   disposalRepository,
   wasteCategoryRepository,
 );
-
 const listCitizenDisposalsUseCase = new ListCitizenDisposalsUseCase(disposalRepository);
 const listCollectorDisposalsUseCase = new ListCollectorDisposalsUseCase(disposalRepository);
 const getDisposalByIdUseCase = new GetDisposalByIdUseCase(disposalRepository);
@@ -48,9 +50,11 @@ export async function createDisposal(req: Request, res: Response) {
 }
 
 export async function createCollectorDisposal(req: Request, res: Response) {
+  const body = req.body as z.infer<typeof createCollectorDisposalSchema>;
   const disposal = await createCollectorDisposalUseCase.execute({
-    ...req.body,
-    collectorId: req.user!.id,
+    ...body,
+    // The collector is always the token's user, never a body field.
+    collector: { id: req.user!.id, role: req.user!.role },
   });
 
   res.status(201).json(disposal);
@@ -98,5 +102,5 @@ export async function updateDisposalStatus(req: Request, res: Response) {
 }
 
 export async function getReceiptDestinations(_req: Request, res: Response) {
-  res.status(200).json(receiptDestinations);
+  res.status(200).json(RECEIPT_DESTINATIONS);
 }

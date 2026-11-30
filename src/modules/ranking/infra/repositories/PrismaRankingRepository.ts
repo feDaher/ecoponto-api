@@ -8,6 +8,8 @@ import type { IRankingRepository } from "../../domain/repositories/IRankingRepos
 function rankedDisposals({ city }: RankingFilters): Prisma.DisposalRecordWhereInput {
   return {
     status: DisposalStatus.CONFIRMED,
+    // Counter receipts of anonymous donors (INT-10) have no citizen and never rank.
+    citizenId: { not: null },
     citizen: { role: Role.CITIZEN, isBlocked: false, ...(city ? { city } : {}) },
   };
 }
@@ -24,13 +26,13 @@ export class PrismaRankingRepository implements IRankingRepository {
     });
 
     const citizens = await prisma.user.findMany({
-      where: { id: { in: groups.map((group) => group.citizenId) } },
+      where: { id: { in: groups.flatMap((group) => (group.citizenId ? [group.citizenId] : [])) } },
       select: { id: true, name: true, city: true },
     });
     const byId = new Map(citizens.map((citizen) => [citizen.id, citizen]));
 
     return groups.flatMap((group) => {
-      const citizen = byId.get(group.citizenId);
+      const citizen = group.citizenId ? byId.get(group.citizenId) : undefined;
       if (!citizen) return [];
 
       return [

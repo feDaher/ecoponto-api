@@ -1,10 +1,11 @@
-import type { DisposalStatus } from "../../../../generated/prisma/enums";
+import type { DisposalStatus, ReceiptDestination } from "../../../../generated/prisma/enums";
 
 export interface Disposal {
   id: string;
+  // null only for a counter receipt of an unregistered donor (INT-10).
   citizenId: string | null;
   donorName: string | null;
-  destination: string | null;
+  destination: ReceiptDestination | null;
   collectionPointId: string;
   categoryId: string;
   weightKg: number;
@@ -21,7 +22,7 @@ export interface Disposal {
     collectorId: string;
   };
   category: { id: string; name: string };
-  // Only filled for collector/admin views (data minimization, LGPD).
+  // Only filled for collector/admin views (data minimization, LGPD); null for an anonymous donor.
   citizen?: { id: string; name: string } | null;
 }
 
