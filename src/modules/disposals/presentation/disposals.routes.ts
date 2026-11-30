@@ -4,14 +4,17 @@ import { authenticate } from "../../../middlewares/authenticate.middleware";
 import { authorize } from "../../../middlewares/authorize.middleware";
 import { validate } from "../../../middlewares/validate.middleware";
 import {
+  createCollectorDisposal,
   createDisposal,
   getDisposal,
   getMySummary,
+  getReceiptDestinations,
   listMyDisposals,
   listReceivedDisposals,
   updateDisposalStatus,
 } from "./disposals.controller";
 import {
+  createCollectorDisposalSchema,
   createDisposalSchema,
   listDisposalsQuerySchema,
   summaryQuerySchema,
@@ -73,6 +76,62 @@ disposalsRoutes.post(
   authorize(Role.CITIZEN),
   validate(createDisposalSchema),
   createDisposal,
+);
+
+/**
+ * @openapi
+ * /disposals/received:
+ *   post:
+ *     summary: Register a recycling disposal directly at the collector's counter
+ *     description: >
+ *       Creates a PENDING disposal with 0 points at a collection point managed by the authenticated
+ *       collector. The donor can be identified or anonymous. Points are only granted after confirmation.
+ *     tags: [Disposals]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [collectionPointId, categoryId, weightKg]
+ *             properties:
+ *               collectionPointId:
+ *                 type: string
+ *               categoryId:
+ *                 type: string
+ *               weightKg:
+ *                 type: number
+ *               disposedAt:
+ *                 type: string
+ *                 format: date-time
+ *               citizenId:
+ *                 type: string
+ *               donorName:
+ *                 type: string
+ *               destination:
+ *                 type: string
+ *     responses:
+ *       201:
+ *         description: Counter disposal logged (PENDING)
+ *       400:
+ *         description: Validation error
+ *       401:
+ *         description: Missing, invalid or expired token
+ *       403:
+ *         description: Authenticated user is not a Collector or does not manage the point
+ *       404:
+ *         description: Collection point or waste category not found
+ *       422:
+ *         description: The point does not accept this category or has paused its reception
+ */
+disposalsRoutes.post(
+  "/disposals/received",
+  authenticate,
+  authorize(Role.COLLECTOR),
+  validate(createCollectorDisposalSchema),
+  createCollectorDisposal,
 );
 
 /**
@@ -260,6 +319,31 @@ disposalsRoutes.get(
  *       404:
  *         description: Not found (also returned when the requester is not allowed to see it)
  */
+
+/**
+ * @openapi
+ * /disposals/receipt-destinations:
+ *   get:
+ *     summary: List available receipt destinations (Collector only)
+ *     tags: [Disposals]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Available receipt destinations
+ *       401:
+ *         description: Missing, invalid or expired token
+ *       403:
+ *         description: Authenticated user is not a Collector
+ */
+
+disposalsRoutes.get(
+  "/disposals/receipt-destinations",
+  authenticate,
+  authorize(Role.COLLECTOR),
+  getReceiptDestinations,
+);
+
 disposalsRoutes.get("/disposals/:id", authenticate, getDisposal);
 
 /**
@@ -308,4 +392,11 @@ disposalsRoutes.patch(
   authorize(Role.COLLECTOR, Role.ADMIN),
   validate(updateDisposalStatusSchema),
   updateDisposalStatus,
+);
+
+disposalsRoutes.get(
+  "/disposals/receipt-destinations",
+  authenticate,
+  authorize(Role.COLLECTOR),
+  getReceiptDestinations,
 );

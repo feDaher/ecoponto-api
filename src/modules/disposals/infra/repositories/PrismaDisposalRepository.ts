@@ -1,7 +1,6 @@
-import { PointCategoryApprovalStatus } from "../../../../generated/prisma/enums";
+import { PointCategoryApprovalStatus, Role } from "../../../../generated/prisma/enums";
 import { prisma } from "../../../../config/prisma";
 import type { Prisma } from "../../../../generated/prisma/client";
-import { DisposalStatus } from "../../../../generated/prisma/enums";
 import type { Disposal, DisposalSummary } from "../../domain/entities/Disposal";
 import type {
   CreateDisposalData,
@@ -9,6 +8,7 @@ import type {
   IDisposalRepository,
   ListDisposalsParams,
 } from "../../domain/repositories/IDisposalRepository";
+import { DisposalStatus } from "../../../../generated/prisma/enums";
 
 const baseInclude = {
   collectionPoint: {
@@ -25,7 +25,7 @@ const withCitizen = {
 
 type DisposalRow = Omit<Disposal, "weightKg" | "citizen"> & {
   weightKg: { toString(): string };
-  citizen?: { id: string; name: string };
+  citizen?: { id: string; name: string } | null;
 };
 
 const toEntity = ({ weightKg, ...row }: DisposalRow): Disposal => ({
@@ -43,6 +43,17 @@ export class PrismaDisposalRepository implements IDisposalRepository {
       where: { id },
       select: { id: true, collectorId: true, status: true },
     });
+  }
+  async findCitizen(id: string): Promise<boolean> {
+    const citizen = await prisma.user.findFirst({
+      where: {
+        id,
+        role: Role.CITIZEN,
+      },
+      select: { id: true },
+    });
+
+    return citizen !== null;
   }
 
   // A paused link stays in the point portfolio but cannot receive new disposals.
@@ -68,7 +79,10 @@ export class PrismaDisposalRepository implements IDisposalRepository {
   }
 
   async findById(id: string) {
-    const row = await prisma.disposalRecord.findUnique({ where: { id }, include: withCitizen });
+    const row = await prisma.disposalRecord.findUnique({
+      where: { id },
+      include: withCitizen,
+    });
     return row ? toEntity(row) : null;
   }
 

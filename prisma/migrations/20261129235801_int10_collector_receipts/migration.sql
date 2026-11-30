@@ -1,0 +1,4 @@
+ALTER TABLE `DisposalRecord`
+  MODIFY COLUMN `citizenId` VARCHAR(191) NULL,
+  ADD COLUMN `donorName` VARCHAR(191) NULL,
+  ADD COLUMN `destination` VARCHAR(191) NULL;

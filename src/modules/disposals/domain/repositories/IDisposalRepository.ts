@@ -2,7 +2,9 @@ import type { DisposalStatus } from "../../../../generated/prisma/enums";
 import type { Disposal, DisposalPoint, DisposalSummary, Paginated } from "../entities/Disposal";
 
 export interface CreateDisposalData {
-  citizenId: string;
+  citizenId?: string | null;
+  donorName?: string | null;
+  destination?: string | null;
   collectionPointId: string;
   categoryId: string;
   weightKg: number;
@@ -30,6 +32,7 @@ export interface ListDisposalsParams {
 
 export interface IDisposalRepository {
   findPoint(id: string): Promise<DisposalPoint | null>;
+  findCitizen(id: string): Promise<boolean>;
   getPointCategoryReceptionStatus(
     pointId: string,
     categoryId: string,

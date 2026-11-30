@@ -290,10 +290,12 @@ model Collection {
 }
 
 // Registro de descarte feito por um cidadão (alimenta a gamificação)
-model DisposalRecord {
+  model DisposalRecord {
   id                String          @id @default(uuid())
-  citizenId         String
-  citizen           User            @relation(fields: [citizenId], references: [id])
+  citizenId         String?
+  citizen           User?            @relation(fields: [citizenId], references: [id])
+  donorName         String?          @db.VarChar(191)
+  destination       String?          @db.VarChar(191)
   collectionPointId String
   collectionPoint   CollectionPoint @relation(fields: [collectionPointId], references: [id])
   categoryId        String

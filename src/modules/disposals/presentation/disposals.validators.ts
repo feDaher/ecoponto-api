@@ -11,6 +11,16 @@ export const createDisposalSchema = z.strictObject({
   disposedAt: z.coerce.date().optional(),
 });
 
+export const createCollectorDisposalSchema = z.strictObject({
+  collectionPointId: id,
+  categoryId: id,
+  weightKg: z.number().min(0.001).max(MAX_WEIGHT_KG),
+  disposedAt: z.coerce.date().optional(),
+  citizenId: id.optional(),
+  donorName: z.string().trim().max(191).optional(),
+  destination: z.string().trim().max(191).optional(),
+});
+
 export const updateDisposalStatusSchema = z.strictObject({
   status: z.enum([DisposalStatus.CONFIRMED, DisposalStatus.CANCELLED]),
 });
