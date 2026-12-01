@@ -3,8 +3,10 @@ import { Role } from "../../../generated/prisma/enums";
 
 import { authenticate } from "../../../middlewares/authenticate.middleware";
 import { authorize } from "../../../middlewares/authorize.middleware";
+import { validate } from "../../../middlewares/validate.middleware";
 
 import { createMaterialWithdrawal, getCollectionPointMaterials } from "./materials.controller";
+import { createMaterialWithdrawalSchema } from "./materials.validators";
 
 export const materialsRoutes = Router();
 
@@ -24,7 +26,12 @@ export const materialsRoutes = Router();
  *           type: string
  *     responses:
  *       200:
- *         description: Material stock, capacity, occupancy and point totals
+ *         description: >
+ *           { categories: [{ code, description, isAccepting, capacityKg, stockKg,
+ *           occupancyPercent, level }], totals: { capacityKg, stockKg, occupancyPercent,
+ *           criticalCount } }. Stock = CONFIRMED disposals - withdrawals. Only APPROVED links of
+ *           active categories. level: OK (< 85%), CRITICAL (>= 85%), FULL (>= 100%), null without a
+ *           limit. totals.occupancyPercent compares only the categories that have a limit.
  *       401:
  *         description: Missing, invalid or expired token
  *       403:
@@ -70,8 +77,11 @@ materialsRoutes.get(
  *               weightKg:
  *                 type: number
  *                 exclusiveMinimum: 0
+ *                 maximum: 100000
+ *                 description: At most 3 decimal places
  *               notes:
  *                 type: string
+ *                 maxLength: 500
  *     responses:
  *       201:
  *         description: Withdrawal registered successfully
@@ -90,5 +100,6 @@ materialsRoutes.post(
   "/collection-points/:id/materials/:categoryId/withdrawals",
   authenticate,
   authorize(Role.COLLECTOR, Role.ADMIN),
+  validate(createMaterialWithdrawalSchema),
   createMaterialWithdrawal,
 );

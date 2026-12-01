@@ -43,26 +43,28 @@ export class PrismaMaterialRepository implements IMaterialRepository {
       return null;
     }
 
-    const disposalGroups = await prisma.disposalRecord.groupBy({
-      by: ["categoryId"],
-      where: {
-        collectionPointId,
-        status: DisposalStatus.CONFIRMED,
-      },
-      _sum: {
-        weightKg: true,
-      },
-    });
+    const [disposalGroups, withdrawalGroups] = await Promise.all([
+      prisma.disposalRecord.groupBy({
+        by: ["categoryId"],
+        where: {
+          collectionPointId,
+          status: DisposalStatus.CONFIRMED,
+        },
+        _sum: {
+          weightKg: true,
+        },
+      }),
 
-    const withdrawalGroups = await prisma.materialWithdrawal.groupBy({
-      by: ["categoryId"],
-      where: {
-        collectionPointId,
-      },
-      _sum: {
-        weightKg: true,
-      },
-    });
+      prisma.materialWithdrawal.groupBy({
+        by: ["categoryId"],
+        where: {
+          collectionPointId,
+        },
+        _sum: {
+          weightKg: true,
+        },
+      }),
+    ]);
 
     const disposalsByCategory = new Map(
       disposalGroups.map((group) => [

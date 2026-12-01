@@ -112,35 +112,8 @@ describe("CreateMaterialWithdrawalUseCase", () => {
     expect(result.weightKg).toBe(10);
   });
 
-  it("should reject zero weight", async () => {
-    const repository = createRepository(pointData);
-    const useCase = new CreateMaterialWithdrawalUseCase(repository);
-
-    await expect(
-      useCase.execute({
-        collectionPointId: "point-1",
-        categoryId: "category-1",
-        userId: "collector-1",
-        userRole: Role.COLLECTOR,
-        weightKg: 0,
-      }),
-    ).rejects.toThrow("Weight must be greater than zero");
-  });
-
-  it("should reject invalid decimal precision", async () => {
-    const repository = createRepository(pointData);
-    const useCase = new CreateMaterialWithdrawalUseCase(repository);
-
-    await expect(
-      useCase.execute({
-        collectionPointId: "point-1",
-        categoryId: "category-1",
-        userId: "collector-1",
-        userRole: Role.COLLECTOR,
-        weightKg: 10.1234,
-      }),
-    ).rejects.toThrow("Weight must have at most 3 decimal places");
-  });
+  // Weight and notes validation lives in createMaterialWithdrawalSchema (route level), see
+  // tests/materials/materials-routes.spec.ts.
 
   it("should return an error when the point does not exist", async () => {
     const repository = createRepository(null);

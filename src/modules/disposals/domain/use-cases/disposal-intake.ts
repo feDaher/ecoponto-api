@@ -88,7 +88,7 @@ export async function validateDisposalIntake(
 
   // BE-20: confirmed stock (minus withdrawals) already reached the category's capacityKg.
   if (receptionStatus === "FULL") {
-    throw new AppError("Collection point capacity reached for this waste category", 422);
+    throw new AppError("Collection point capacity reached", 422);
   }
 
   return { collectionPointId: point.id, categoryId: category.id, weightKg, disposedAt };

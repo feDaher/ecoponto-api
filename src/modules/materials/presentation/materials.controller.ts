@@ -6,6 +6,8 @@ import { GetCollectionPointMaterialsUseCase } from "../domain/use-cases/GetColle
 
 import { CreateMaterialWithdrawalUseCase } from "../domain/use-cases/CreateMaterialWithdrawalUseCase";
 
+import type { CreateMaterialWithdrawalBody } from "./materials.validators";
+
 const materialRepository = new PrismaMaterialRepository();
 
 const getMaterialsUseCase = new GetCollectionPointMaterialsUseCase(materialRepository);
@@ -27,10 +29,7 @@ export async function getCollectionPointMaterials(req: Request, res: Response) {
 export async function createMaterialWithdrawal(req: Request, res: Response) {
   const { id, categoryId } = req.params;
 
-  const body = (req.body ?? {}) as {
-    weightKg: number;
-    notes?: string;
-  };
+  const body = req.body as CreateMaterialWithdrawalBody;
 
   const result = await createWithdrawalUseCase.execute({
     collectionPointId: Array.isArray(id) ? id[0] : id,

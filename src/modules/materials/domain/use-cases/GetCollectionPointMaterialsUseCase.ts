@@ -1,5 +1,6 @@
-import { Role } from "../../../../generated/prisma/enums";
+import type { Role } from "../../../../generated/prisma/enums";
 import { AppError } from "../../../../shared/errors/AppError";
+import { assertOwnerOrAdmin } from "../../../../shared/security/access-policy";
 
 import type { IMaterialRepository } from "../repositories/IMaterialRepository";
 
@@ -26,9 +27,11 @@ export class GetCollectionPointMaterialsUseCase {
     }
 
     // Apenas o proprietário do ponto ou ADMIN pode consultar.
-    if (input.userRole !== Role.ADMIN && point.collectorId !== input.userId) {
-      throw new AppError("You do not have permission to access this collection point", 403);
-    }
+    assertOwnerOrAdmin(
+      { id: input.userId, role: input.userRole },
+      point.collectorId,
+      "You do not have permission to access this collection point",
+    );
 
     const categories = point.categories.map((category) => {
       const stockKg = calculateMaterialStockKg(category.confirmedDisposalsKg, category.withdrawnKg);
@@ -53,11 +56,16 @@ export class GetCollectionPointMaterialsUseCase {
         categories.reduce((total, category) => total + (category.capacityKg ?? 0), 0) * 1000,
       ) / 1000;
 
-    const stockKg =
-      Math.round(categories.reduce((total, category) => total + category.stockKg, 0) * 1000) / 1000;
+    const sumKg = (items: typeof categories) =>
+      Math.round(items.reduce((total, category) => total + category.stockKg, 0) * 1000) / 1000;
+
+    // stockKg is everything stored at the point; the occupancy only compares the categories that
+    // have a limit with that limit, otherwise stock without a limit would inflate the percentage.
+    const stockKg = sumKg(categories);
+    const limitedStockKg = sumKg(categories.filter((category) => category.capacityKg !== null));
 
     const occupancyPercent =
-      capacityKg > 0 ? Number(((stockKg / capacityKg) * 100).toFixed(2)) : null;
+      capacityKg > 0 ? Number(((limitedStockKg / capacityKg) * 100).toFixed(2)) : null;
 
     const criticalCount = categories.filter(
       (category) => category.level === "CRITICAL" || category.level === "FULL",
