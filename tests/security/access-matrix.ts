@@ -22,6 +22,7 @@ export const ACCESS_MATRIX: Record<string, Access> = {
   "GET /citizen": [CITIZEN],
   "GET /users": [ADMIN],
   "PATCH /users/me": [CITIZEN, COLLECTOR, ADMIN],
+  "POST /auth/change-password": [CITIZEN, COLLECTOR, ADMIN],
   "DELETE /users/me": [CITIZEN, COLLECTOR, ADMIN],
   "PATCH /users/:id/block": [ADMIN],
   "PATCH /users/:id/unblock": [ADMIN],
@@ -37,6 +38,8 @@ export const ACCESS_MATRIX: Record<string, Access> = {
 
   // Descartes / histórico de reciclagem (FE-16)
   "POST /disposals": [CITIZEN],
+  "POST /disposals/received": [COLLECTOR],
+  "GET /disposals/receipt-destinations": [COLLECTOR],
   "GET /disposals/me": [CITIZEN],
   "GET /disposals/me/summary": [CITIZEN],
   "GET /disposals/received": [COLLECTOR],

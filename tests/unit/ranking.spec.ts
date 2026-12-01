@@ -58,6 +58,8 @@ describe("GET /ranking (public)", () => {
       expect.objectContaining({
         where: {
           status: "CONFIRMED",
+          // Counter receipts of anonymous donors (INT-10) never rank.
+          citizenId: { not: null },
           citizen: { role: "CITIZEN", isBlocked: false },
         },
         take: 3,

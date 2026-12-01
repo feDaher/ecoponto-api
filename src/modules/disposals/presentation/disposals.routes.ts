@@ -4,14 +4,17 @@ import { authenticate } from "../../../middlewares/authenticate.middleware";
 import { authorize } from "../../../middlewares/authorize.middleware";
 import { validate } from "../../../middlewares/validate.middleware";
 import {
+  createCollectorDisposal,
   createDisposal,
   getDisposal,
   getMySummary,
+  getReceiptDestinations,
   listMyDisposals,
   listReceivedDisposals,
   updateDisposalStatus,
 } from "./disposals.controller";
 import {
+  createCollectorDisposalSchema,
   createDisposalSchema,
   listDisposalsQuerySchema,
   summaryQuerySchema,
@@ -73,6 +76,71 @@ disposalsRoutes.post(
   authorize(Role.CITIZEN),
   validate(createDisposalSchema),
   createDisposal,
+);
+
+/**
+ * @openapi
+ * /disposals/received:
+ *   post:
+ *     summary: Counter receipt - the collector logs a delivery at their own point (Collector only)
+ *     description: >
+ *       Creates a PENDING disposal with 0 points at an APPROVED point owned by the authenticated
+ *       collector, with the same date/weight/category rules as POST /disposals. The donor is either
+ *       a registered citizen (citizenId, an active CITIZEN account, else 404) or anonymous
+ *       (optional donorName); sending both is 400. Points are credited only on confirmation
+ *       (PATCH /disposals/{id}/status), and a receipt without citizenId is always confirmed
+ *       with 0 points.
+ *     tags: [Disposals]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [collectionPointId, categoryId, weightKg]
+ *             properties:
+ *               collectionPointId:
+ *                 type: string
+ *               categoryId:
+ *                 type: string
+ *               weightKg:
+ *                 type: number
+ *               disposedAt:
+ *                 type: string
+ *                 format: date-time
+ *               citizenId:
+ *                 type: string
+ *                 description: Registered donor. Leave out for an anonymous donor.
+ *               donorName:
+ *                 type: string
+ *                 maxLength: 191
+ *                 description: Name of an unregistered donor (not allowed with citizenId)
+ *               destination:
+ *                 type: string
+ *                 enum: [RECYCLING, REUSE, COMPOSTING, ENERGY_RECOVERY, OTHER]
+ *                 description: Codes from GET /disposals/receipt-destinations
+ *     responses:
+ *       201:
+ *         description: Counter disposal logged (PENDING)
+ *       400:
+ *         description: Validation error (also citizenId and donorName together)
+ *       401:
+ *         description: Missing, invalid or expired token
+ *       403:
+ *         description: Authenticated user is not a Collector or does not own the point
+ *       404:
+ *         description: Collection point, waste category or citizen not found
+ *       422:
+ *         description: The point does not accept this category or has paused its reception
+ */
+disposalsRoutes.post(
+  "/disposals/received",
+  authenticate,
+  authorize(Role.COLLECTOR),
+  validate(createCollectorDisposalSchema),
+  createCollectorDisposal,
 );
 
 /**
@@ -236,6 +304,31 @@ disposalsRoutes.get(
   authorize(Role.COLLECTOR),
   validate(listDisposalsQuerySchema, "query"),
   listReceivedDisposals,
+);
+
+/**
+ * @openapi
+ * /disposals/receipt-destinations:
+ *   get:
+ *     summary: Destinations a collector can declare on a counter receipt (Collector only)
+ *     description: Returns [{ id, name }]; send the id as destination in POST /disposals/received.
+ *     tags: [Disposals]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: The destination catalog
+ *       401:
+ *         description: Missing, invalid or expired token
+ *       403:
+ *         description: Authenticated user is not a Collector
+ */
+// Registered before /disposals/:id, otherwise ":id" would capture "receipt-destinations".
+disposalsRoutes.get(
+  "/disposals/receipt-destinations",
+  authenticate,
+  authorize(Role.COLLECTOR),
+  getReceiptDestinations,
 );
 
 /**

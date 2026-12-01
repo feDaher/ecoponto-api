@@ -1,8 +1,10 @@
-import type { DisposalStatus } from "../../../../generated/prisma/enums";
+import type { DisposalStatus, ReceiptDestination } from "../../../../generated/prisma/enums";
 import type { Disposal, DisposalPoint, DisposalSummary, Paginated } from "../entities/Disposal";
 
 export interface CreateDisposalData {
-  citizenId: string;
+  citizenId: string | null;
+  donorName?: string | null;
+  destination?: ReceiptDestination | null;
   collectionPointId: string;
   categoryId: string;
   weightKg: number;
@@ -30,6 +32,8 @@ export interface ListDisposalsParams {
 
 export interface IDisposalRepository {
   findPoint(id: string): Promise<DisposalPoint | null>;
+  /** True for an existing, not blocked CITIZEN account. */
+  isActiveCitizen(id: string): Promise<boolean>;
   getPointCategoryReceptionStatus(
     pointId: string,
     categoryId: string,

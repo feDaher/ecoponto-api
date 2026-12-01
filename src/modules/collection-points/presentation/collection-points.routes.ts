@@ -107,6 +107,9 @@ collectionPointsRoutes.get(
  * /collection-points/mine:
  *   get:
  *     summary: List the authenticated collector's points
+ *     description: >
+ *       Oldest point first (createdAt ascending), so the first item stays the same when another
+ *       point is edited. An empty array means the collector has no point yet.
  *     tags: [Collection Points]
  *     security: [{ bearerAuth: [] }]
  *     responses:
@@ -246,7 +249,7 @@ collectionPointsRoutes.get("/collection-points/:id", findApprovedById);
  *             $ref: '#/components/schemas/CollectionPointUpdateInput'
  *     responses:
  *       200:
- *         description: Updated point resubmitted for approval. Operating hours are not changed here; use /collection-points/{id}/operating-hours
+ *         description: Updated point resubmitted for approval. When operatingHours or cooperative details are provided, they are saved in the same transaction.
  *       400:
  *         description: Malformed body or unknown/inactive category
  *       401:

@@ -393,7 +393,12 @@ describe("report data scope (COLLECTOR sees only their own points)", () => {
     expect(prisma.user.count).not.toHaveBeenCalled();
     expect(prisma.disposalRecord.groupBy).toHaveBeenCalledWith({
       by: ["citizenId"],
-      where: { status: "CONFIRMED", collectionPoint: { is: { collectorId: "user-collector" } } },
+      where: {
+        status: "CONFIRMED",
+        // Anonymous donors of counter receipts (INT-10) are not counted as citizens.
+        citizenId: { not: null },
+        collectionPoint: { is: { collectorId: "user-collector" } },
+      },
       _min: { disposedAt: true },
     });
   });
