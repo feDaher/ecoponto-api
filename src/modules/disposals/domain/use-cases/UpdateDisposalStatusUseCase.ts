@@ -30,8 +30,12 @@ export class UpdateDisposalStatusUseCase {
       throw new AppError(`Disposal is already ${disposal.status}`, 409);
     }
 
+    // Points are gamification credit of a citizen: a receipt of an anonymous donor (INT-10)
+    // is confirmed with 0 points, since nobody could ever use them.
     const pointsEarned =
-      status === DisposalStatus.CONFIRMED ? calculatePoints(disposal.weightKg) : 0;
+      status === DisposalStatus.CONFIRMED && disposal.citizenId
+        ? calculatePoints(disposal.weightKg)
+        : 0;
     const changed = await this.disposalRepository.transitionFromPending(id, {
       status,
       pointsEarned,

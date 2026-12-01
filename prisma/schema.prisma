@@ -289,24 +289,39 @@ model Collection {
   @@index([collectionPointId, scheduledAt])
 }
 
-// Registro de descarte feito por um cidadão (alimenta a gamificação)
+// Destino declarado pelo coletor no recibo de entrega no balcão (INT-10)
+enum ReceiptDestination {
+  RECYCLING
+  REUSE
+  COMPOSTING
+  ENERGY_RECOVERY
+  OTHER
+}
+
+// Registro de descarte (alimenta a gamificação). Feito pelo cidadão (POST /disposals) ou pelo
+// coletor no balcão (POST /disposals/received, INT-10); neste caso o doador pode ser anônimo.
 model DisposalRecord {
-  id                String          @id @default(uuid())
-  citizenId         String
-  citizen           User            @relation(fields: [citizenId], references: [id])
+  id                String              @id @default(uuid())
+  // Nulo só em recibo de doador não cadastrado. Restrict: a exclusão de conta anonimiza o
+  // usuário em vez de apagar a linha (LGPD), então os descartes nunca ficam órfãos.
+  citizenId         String?
+  citizen           User?               @relation(fields: [citizenId], references: [id], onDelete: Restrict)
+  // Nome informado pelo coletor para doador não cadastrado (nunca junto com citizenId).
+  donorName         String?             @db.VarChar(191)
+  destination       ReceiptDestination?
   collectionPointId String
-  collectionPoint   CollectionPoint @relation(fields: [collectionPointId], references: [id])
+  collectionPoint   CollectionPoint     @relation(fields: [collectionPointId], references: [id])
   categoryId        String
-  category          WasteCategory   @relation(fields: [categoryId], references: [id])
+  category          WasteCategory       @relation(fields: [categoryId], references: [id])
   // Pode ser associado posteriormente a uma coleta
   collectionId      String?
-  collection        Collection?     @relation(fields: [collectionId], references: [id], onDelete: SetNull)
-  weightKg          Decimal         @db.Decimal(10, 3)
-  pointsEarned      Int             @default(0)
-  status            DisposalStatus  @default(PENDING)
-  disposedAt        DateTime        @default(now())
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
+  collection        Collection?         @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  weightKg          Decimal             @db.Decimal(10, 3)
+  pointsEarned      Int                 @default(0)
+  status            DisposalStatus      @default(PENDING)
+  disposedAt        DateTime            @default(now())
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
 
   @@index([citizenId])
   @@index([collectionPointId])

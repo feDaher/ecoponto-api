@@ -38,6 +38,8 @@ export const ACCESS_MATRIX: Record<string, Access> = {
 
   // Descartes / histórico de reciclagem (FE-16)
   "POST /disposals": [CITIZEN],
+  "POST /disposals/received": [COLLECTOR],
+  "GET /disposals/receipt-destinations": [COLLECTOR],
   "GET /disposals/me": [CITIZEN],
   "GET /disposals/me/summary": [CITIZEN],
   "GET /disposals/received": [COLLECTOR],
