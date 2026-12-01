@@ -11,7 +11,7 @@ export interface CreateDisposalData {
   disposedAt: Date;
 }
 
-export type PointCategoryReceptionStatus = "ACCEPTING" | "PAUSED" | "NOT_ACCEPTED";
+export type PointCategoryReceptionStatus = "ACCEPTING" | "PAUSED" | "NOT_ACCEPTED" | "FULL";
 
 export interface DisposalFilters {
   status?: DisposalStatus;

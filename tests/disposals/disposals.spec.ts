@@ -15,7 +15,11 @@ const COLLECTOR_ID = users[Role.COLLECTOR].id;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const approvedPoint = { id: POINT_ID, collectorId: COLLECTOR_ID, status: "APPROVED" };
+const approvedPoint = {
+  id: POINT_ID,
+  collectorId: COLLECTOR_ID,
+  status: "APPROVED",
+};
 
 const disposalRow = (overrides: Record<string, unknown> = {}) => ({
   id: DISPOSAL_ID,
@@ -23,7 +27,6 @@ const disposalRow = (overrides: Record<string, unknown> = {}) => ({
   collectionPointId: POINT_ID,
   categoryId: CATEGORY_ID,
   collectionId: null,
-  // Prisma returns Decimal; the repository only relies on toString().
   weightKg: { toString: () => "2.5" },
   pointsEarned: 0,
   status: "PENDING",
@@ -44,8 +47,17 @@ const disposalRow = (overrides: Record<string, unknown> = {}) => ({
 
 function mockAcceptedCreation() {
   prisma.collectionPoint.findUnique.mockResolvedValue(approvedPoint);
-  prisma.wasteCategory.findFirst.mockResolvedValue({ id: CATEGORY_ID, name: "PLASTIC" });
-  prisma.pointCategory.findFirst.mockResolvedValue({ isAccepting: true });
+
+  prisma.wasteCategory.findFirst.mockResolvedValue({
+    id: CATEGORY_ID,
+    name: "PLASTIC",
+  });
+
+  prisma.pointCategory.findFirst.mockResolvedValue({
+    isAccepting: true,
+    capacityKg: null,
+  });
+
   prisma.disposalRecord.create.mockImplementation(async () => {
     const { citizen: _citizen, ...row } = disposalRow();
     return row;
@@ -58,7 +70,11 @@ beforeEach(() => {
 });
 
 describe("POST /disposals", () => {
-  const body = { collectionPointId: POINT_ID, categoryId: CATEGORY_ID, weightKg: 2.5 };
+  const body = {
+    collectionPointId: POINT_ID,
+    categoryId: CATEGORY_ID,
+    weightKg: 2.5,
+  };
 
   it("logs a PENDING disposal with 0 points for the authenticated citizen", async () => {
     mockAcceptedCreation();
@@ -66,9 +82,15 @@ describe("POST /disposals", () => {
     const response = await request(app).post("/disposals").set(bearer(Role.CITIZEN)).send(body);
 
     expect(response.status).toBe(201);
+
     expect(response.body).toEqual(
-      expect.objectContaining({ status: "PENDING", pointsEarned: 0, weightKg: 2.5 }),
+      expect.objectContaining({
+        status: "PENDING",
+        pointsEarned: 0,
+        weightKg: 2.5,
+      }),
     );
+
     expect(prisma.disposalRecord.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -94,7 +116,10 @@ describe("POST /disposals", () => {
           approvalStatus: "APPROVED",
           category: { active: true },
         },
-        select: { isAccepting: true },
+        select: {
+          isAccepting: true,
+          capacityKg: true,
+        },
       }),
     );
   });
@@ -110,7 +135,10 @@ describe("POST /disposals", () => {
   });
 
   it("answers 404 for a point that is not approved", async () => {
-    prisma.collectionPoint.findUnique.mockResolvedValue({ ...approvedPoint, status: "PENDING" });
+    prisma.collectionPoint.findUnique.mockResolvedValue({
+      ...approvedPoint,
+      status: "PENDING",
+    });
 
     const response = await request(app).post("/disposals").set(bearer(Role.CITIZEN)).send(body);
 
@@ -130,7 +158,13 @@ describe("POST /disposals", () => {
 
   it("answers 422 when the point does not accept the category", async () => {
     prisma.collectionPoint.findUnique.mockResolvedValue(approvedPoint);
-    prisma.wasteCategory.findFirst.mockResolvedValue({ id: CATEGORY_ID, name: "PLASTIC" });
+
+    prisma.wasteCategory.findFirst.mockResolvedValue({
+      id: CATEGORY_ID,
+      name: "PLASTIC",
+    });
+
+    prisma.pointCategory.findFirst.mockResolvedValue(null);
 
     const response = await request(app).post("/disposals").set(bearer(Role.CITIZEN)).send(body);
 
@@ -140,13 +174,56 @@ describe("POST /disposals", () => {
 
   it("answers 422 with a clear message when reception for the category is paused", async () => {
     prisma.collectionPoint.findUnique.mockResolvedValue(approvedPoint);
-    prisma.wasteCategory.findFirst.mockResolvedValue({ id: CATEGORY_ID, name: "PLASTIC" });
-    prisma.pointCategory.findFirst.mockResolvedValue({ isAccepting: false });
+
+    prisma.wasteCategory.findFirst.mockResolvedValue({
+      id: CATEGORY_ID,
+      name: "PLASTIC",
+    });
+
+    prisma.pointCategory.findFirst.mockResolvedValue({
+      isAccepting: false,
+      capacityKg: null,
+    });
 
     const response = await request(app).post("/disposals").set(bearer(Role.CITIZEN)).send(body);
 
     expect(response.status).toBe(422);
     expect(response.body.message).toContain("paused reception");
+    expect(prisma.disposalRecord.create).not.toHaveBeenCalled();
+  });
+
+  // Novo teste da BE-20: categoria com capacidade totalmente ocupada.
+  it("answers 422 when the category has reached its capacity", async () => {
+    prisma.collectionPoint.findUnique.mockResolvedValue(approvedPoint);
+
+    prisma.wasteCategory.findFirst.mockResolvedValue({
+      id: CATEGORY_ID,
+      name: "PLASTIC",
+    });
+
+    prisma.pointCategory.findFirst.mockResolvedValue({
+      isAccepting: true,
+      capacityKg: { toString: () => "100" },
+    });
+
+    prisma.disposalRecord.aggregate.mockResolvedValue({
+      _sum: {
+        weightKg: { toString: () => "100" },
+      },
+    });
+
+    prisma.materialWithdrawal.aggregate.mockResolvedValue({
+      _sum: {
+        weightKg: { toString: () => "0" },
+      },
+    });
+
+    const response = await request(app).post("/disposals").set(bearer(Role.CITIZEN)).send(body);
+
+    expect(response.status).toBe(422);
+
+    expect(response.body.message).toBe("Collection point capacity reached");
+
     expect(prisma.disposalRecord.create).not.toHaveBeenCalled();
   });
 
@@ -171,7 +248,10 @@ describe("POST /disposals", () => {
     const response = await request(app)
       .post("/disposals")
       .set(bearer(Role.CITIZEN))
-      .send({ ...body, disposedAt: new Date(Date.now() - 29 * DAY_MS).toISOString() });
+      .send({
+        ...body,
+        disposedAt: new Date(Date.now() - 29 * DAY_MS).toISOString(),
+      });
 
     expect(response.status).toBe(201);
   });
@@ -205,10 +285,14 @@ describe("PATCH /disposals/:id/status", () => {
       .send({ status: "CONFIRMED" });
 
     expect(response.status).toBe(200);
+
     expect(response.body).toEqual(
-      expect.objectContaining({ status: "CONFIRMED", pointsEarned: 25 }),
+      expect.objectContaining({
+        status: "CONFIRMED",
+        pointsEarned: 25,
+      }),
     );
-    // Race-safe: only a row that is still PENDING can change.
+
     expect(prisma.disposalRecord.updateMany).toHaveBeenCalledWith({
       where: { id: DISPOSAL_ID, status: "PENDING" },
       data: { status: "CONFIRMED", pointsEarned: 25 },
@@ -225,8 +309,11 @@ describe("PATCH /disposals/:id/status", () => {
       .send({ status: "CANCELLED" });
 
     expect(response.status).toBe(200);
+
     expect(prisma.disposalRecord.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { status: "CANCELLED", pointsEarned: 0 } }),
+      expect.objectContaining({
+        data: { status: "CANCELLED", pointsEarned: 0 },
+      }),
     );
   });
 
@@ -257,7 +344,10 @@ describe("PATCH /disposals/:id/status", () => {
   it("forbids the collector of another point", async () => {
     prisma.disposalRecord.findUnique.mockResolvedValue(
       disposalRow({
-        collectionPoint: { ...disposalRow().collectionPoint, collectorId: "another-collector" },
+        collectionPoint: {
+          ...disposalRow().collectionPoint,
+          collectorId: "another-collector",
+        },
       }),
     );
 
@@ -320,19 +410,26 @@ describe("GET /disposals/:id", () => {
       .set(bearer(Role.COLLECTOR));
 
     expect(response.status).toBe(200);
-    expect(response.body.citizen).toEqual({ id: CITIZEN_ID, name: "Maria da Silva" });
+    expect(response.body.citizen).toEqual({
+      id: CITIZEN_ID,
+      name: "Maria da Silva",
+    });
   });
 
   it("answers 404 (not 403) to someone who may not see it", async () => {
     prisma.disposalRecord.findUnique.mockResolvedValue(
       disposalRow({
         citizenId: "another-citizen",
-        collectionPoint: { ...disposalRow().collectionPoint, collectorId: "another-collector" },
+        collectionPoint: {
+          ...disposalRow().collectionPoint,
+          collectorId: "another-collector",
+        },
       }),
     );
 
     for (const role of [Role.CITIZEN, Role.COLLECTOR]) {
       const response = await request(app).get(`/disposals/${DISPOSAL_ID}`).set(bearer(role));
+
       expect(response.status).toBe(404);
     }
   });
@@ -349,9 +446,16 @@ describe("listings and summary", () => {
       .set(bearer(Role.CITIZEN));
 
     expect(response.status).toBe(200);
+
     expect(response.body).toEqual(
-      expect.objectContaining({ page: 2, pageSize: 10, total: 21, totalPages: 3 }),
+      expect.objectContaining({
+        page: 2,
+        pageSize: 10,
+        total: 21,
+        totalPages: 3,
+      }),
     );
+
     expect(prisma.disposalRecord.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { citizenId: CITIZEN_ID, status: "CONFIRMED" },
@@ -365,8 +469,11 @@ describe("listings and summary", () => {
     const response = await request(app).get("/disposals/received").set(bearer(Role.COLLECTOR));
 
     expect(response.status).toBe(200);
+
     expect(prisma.disposalRecord.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { collectionPoint: { collectorId: COLLECTOR_ID } } }),
+      expect.objectContaining({
+        where: { collectionPoint: { collectorId: COLLECTOR_ID } },
+      }),
     );
   });
 
@@ -383,15 +490,22 @@ describe("listings and summary", () => {
     prisma.disposalRecord.groupBy.mockResolvedValue([
       {
         categoryId: "c-paper",
-        _sum: { weightKg: { toString: () => "1.5" }, pointsEarned: 15 },
+        _sum: {
+          weightKg: { toString: () => "1.5" },
+          pointsEarned: 15,
+        },
         _count: { _all: 1 },
       },
       {
         categoryId: CATEGORY_ID,
-        _sum: { weightKg: { toString: () => "4" }, pointsEarned: 40 },
+        _sum: {
+          weightKg: { toString: () => "4" },
+          pointsEarned: 40,
+        },
         _count: { _all: 2 },
       },
     ]);
+
     prisma.wasteCategory.findMany.mockResolvedValue([
       { id: "c-paper", name: "PAPER" },
       { id: CATEGORY_ID, name: "PLASTIC" },
@@ -400,17 +514,36 @@ describe("listings and summary", () => {
     const response = await request(app).get("/disposals/me/summary").set(bearer(Role.CITIZEN));
 
     expect(response.status).toBe(200);
+
     expect(response.body).toEqual({
       totalDisposals: 3,
       totalWeightKg: 5.5,
       totalPoints: 55,
       byCategory: [
-        { categoryId: CATEGORY_ID, categoryName: "PLASTIC", disposals: 2, weightKg: 4, points: 40 },
-        { categoryId: "c-paper", categoryName: "PAPER", disposals: 1, weightKg: 1.5, points: 15 },
+        {
+          categoryId: CATEGORY_ID,
+          categoryName: "PLASTIC",
+          disposals: 2,
+          weightKg: 4,
+          points: 40,
+        },
+        {
+          categoryId: "c-paper",
+          categoryName: "PAPER",
+          disposals: 1,
+          weightKg: 1.5,
+          points: 15,
+        },
       ],
     });
+
     expect(prisma.disposalRecord.groupBy).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { citizenId: CITIZEN_ID, status: "CONFIRMED" } }),
+      expect.objectContaining({
+        where: {
+          citizenId: CITIZEN_ID,
+          status: "CONFIRMED",
+        },
+      }),
     );
   });
 });

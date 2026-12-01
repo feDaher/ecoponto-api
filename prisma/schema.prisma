@@ -93,14 +93,15 @@ model User {
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
 
-  collectionPoints   CollectionPoint[]     @relation("CollectorPoints")
-  cooperativeProfile CooperativeProfile?
-  reviewedPoints     CollectionPoint[]     @relation("ReviewedPoints")
-  collections        Collection[]
-  disposalRecords    DisposalRecord[]
-  reviews            Review[]
-  auditLogs          AuditLog[]
-  categoryReviews    PointCategoryReview[] @relation("PointCategoryReviewer")
+  collectionPoints    CollectionPoint[]     @relation("CollectorPoints")
+  cooperativeProfile  CooperativeProfile?
+  reviewedPoints      CollectionPoint[]     @relation("ReviewedPoints")
+  collections         Collection[]
+  disposalRecords     DisposalRecord[]
+  reviews             Review[]
+  auditLogs           AuditLog[]
+  categoryReviews     PointCategoryReview[] @relation("PointCategoryReviewer")
+  materialWithdrawals MaterialWithdrawal[]
 
   @@index([createdAt])
 }
@@ -129,14 +130,15 @@ model CollectionPoint {
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
 
-  categories      PointCategory[]
-  hours           OperatingHours[]
-  configuration   CollectionPointConfiguration?
-  geolocation     Geolocation?
-  collections     Collection[]
-  disposalRecords DisposalRecord[]
-  reviews         Review[]
-  categoryReviews PointCategoryReview[]
+  categories          PointCategory[]
+  hours               OperatingHours[]
+  configuration       CollectionPointConfiguration?
+  geolocation         Geolocation?
+  collections         Collection[]
+  disposalRecords     DisposalRecord[]
+  reviews             Review[]
+  categoryReviews     PointCategoryReview[]
+  materialWithdrawals MaterialWithdrawal[]
 
   @@index([status, name])
   @@index([status, city, name])
@@ -156,9 +158,10 @@ model WasteCategory {
 
   educationalContents EducationalContent[]
 
-  points          PointCategory[]
-  disposalRecords DisposalRecord[]
-  pointReviews    PointCategoryReview[]
+  points              PointCategory[]
+  disposalRecords     DisposalRecord[]
+  pointReviews        PointCategoryReview[]
+  materialWithdrawals MaterialWithdrawal[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -401,4 +404,22 @@ model CooperativeProfile {
   updatedAt       DateTime @updatedAt
 
   @@index([cnpj])
+}
+
+// Histórico de retiradas de materiais por ponto e categoria (BE-20).
+model MaterialWithdrawal {
+  id                String   @id @default(uuid())
+  collectionPointId String
+  categoryId        String
+  weightKg          Decimal  @db.Decimal(10, 3)
+  withdrawnAt       DateTime @default(now())
+  registeredById    String?
+  notes             String?  @db.Text
+
+  collectionPoint CollectionPoint @relation(fields: [collectionPointId], references: [id])
+  category        WasteCategory   @relation(fields: [categoryId], references: [id])
+  registeredBy    User?           @relation(fields: [registeredById], references: [id], onDelete: SetNull)
+
+  @@index([collectionPointId, categoryId])
+  @@index([registeredById])
 }
