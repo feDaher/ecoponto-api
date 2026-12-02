@@ -10,6 +10,13 @@ export class PrismaAuditLogRepository implements IAuditLogRepository {
   async record(entry: AuditEntry) {
     await prisma.auditLog.create({ data: entry });
   }
+  async hasRecentEntry(userId: string, action: string, since: Date): Promise<boolean> {
+    const entry = await prisma.auditLog.findFirst({
+      where: { userId, action, createdAt: { gte: since } },
+      select: { id: true },
+    });
+    return entry !== null;
+  }
   async findMany(params: ListAuditLogsParams): Promise<AuditLogRecord[]> {
     const filters = {
       ...(params.filters.action !== undefined && {
