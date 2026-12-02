@@ -61,8 +61,17 @@ export function enrich(categoryCode: string): CategoryEnrichment {
   );
 }
 
-export function matchesDestinador(categoryCode: string, term: string): boolean {
-  const destinador = CATEGORY_ENRICHMENT[categoryCode]?.destinador;
-  if (!destinador) return false;
-  return destinador.toLowerCase().includes(term.toLowerCase());
+function normalizeTerm(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+}
+
+export function matchesCategory(categoryCode: string, term: string): boolean {
+  const enrichment = CATEGORY_ENRICHMENT[categoryCode];
+  const needle = normalizeTerm(term);
+  return [categoryCode, enrichment?.displayName, enrichment?.destinador].some(
+    (value) => value != null && normalizeTerm(value).includes(needle),
+  );
 }

@@ -199,6 +199,40 @@ describe("GET /reports/manifests", () => {
     expect(response.body.items[0].destinador).toBe("CicloLimpo Reversa");
   });
 
+  it("searches by the collection point name", async () => {
+    const response = await request(app)
+      .get(`/reports/manifests?${PERIOD}&search=drogaria`)
+      .set(bearer(Role.ADMIN));
+
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBeGreaterThan(0);
+    for (const item of response.body.items) {
+      expect(item.collectionPointName).toBe("Drogaria Pacheco");
+    }
+  });
+
+  it("searches by the category name, ignoring accents", async () => {
+    const response = await request(app)
+      .get(`/reports/manifests?${PERIOD}&search=papeis`)
+      .set(bearer(Role.ADMIN));
+
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBeGreaterThan(0);
+    for (const item of response.body.items) {
+      expect(item.categoryName).toBe("PAPER");
+    }
+  });
+
+  it("searches by the protocol", async () => {
+    const response = await request(app)
+      .get(`/reports/manifests?${PERIOD}&search=MAN-COL-1`)
+      .set(bearer(Role.ADMIN));
+
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(1);
+    expect(response.body.items[0].protocol).toBe("MAN-COL-1");
+  });
+
   it("returns an empty page when the search matches nothing", async () => {
     const response = await request(app)
       .get(`/reports/manifests?${PERIOD}&search=DestinadorInexistente`)
@@ -259,7 +293,7 @@ describe("GET /reports/export", () => {
     expect(response.status).toBe(200);
     expect(response.text).toContain('"Volume total (kg)"');
     expect(response.text).toContain('"460,500"');
-    expect(response.text).toContain('"Postos ativos monitorados"');
+    expect(response.text).toContain('"Pontos ativos monitorados"');
   });
 
   it("exports the official report as PDF", async () => {
@@ -272,6 +306,22 @@ describe("GET /reports/export", () => {
     expect(response.headers["content-disposition"]).toBe(
       `attachment; filename="relatorio-oficial-${FROM}-a-${TO}.pdf"`,
     );
+  });
+
+  it("does not open extra pages for the footer", async () => {
+    const response = await request(app)
+      .get(`/reports/export?scope=general&format=pdf&${PERIOD}`)
+      .set(bearer(Role.ADMIN))
+      .buffer(true)
+      .parse((res, callback) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("end", () => callback(null, Buffer.concat(chunks)));
+      });
+
+    const pages = (response.body as Buffer).toString("latin1").match(/\/Type \/Page\b/g) ?? [];
+    expect(response.status).toBe(200);
+    expect(pages).toHaveLength(1);
   });
 
   it("exports the geospatial trail as GeoJSON", async () => {

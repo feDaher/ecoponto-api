@@ -69,7 +69,7 @@ export class CsvReportExporter implements ICsvReportExporter {
       ["Pontos de gamificação", String(summary.totals.points)],
       ["CO₂ evitado (kg)", ptNumber(summary.co2.avoidedKg, 2)],
       ["Árvores equivalentes", String(summary.co2.treesSaved)],
-      ["Postos ativos monitorados", String(summary.activePoints.total)],
+      ["Pontos ativos monitorados", String(summary.activePoints.total)],
       [
         "Variação vs. período anterior",
         summary.comparison.variationPercent === null

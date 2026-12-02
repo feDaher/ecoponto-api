@@ -1,6 +1,6 @@
-import { enrich, matchesDestinador } from "../catalog/CategoryCatalog";
+import { enrich, matchesCategory } from "../catalog/CategoryCatalog";
 import type { DisposalRaw, ManifestRow, Paged, ReportFilter } from "../entities/Report";
-import type { IReportRepository } from "../repositories/IReportRepository";
+import type { DisposalSearch, IReportRepository } from "../repositories/IReportRepository";
 import { round } from "../rules/number-rules";
 import { assertValidPeriod } from "../rules/period-rules";
 
@@ -10,12 +10,12 @@ export class ListManifestsUseCase {
   async execute(filter: ReportFilter, page = 1, pageSize = 5): Promise<Paged<ManifestRow>> {
     assertValidPeriod(filter.from, filter.to);
 
-    const categoryIds = await this.resolveCategoryIds(filter.search);
-    const total = await this.repository.countDisposals(filter, categoryIds);
+    const search = await this.resolveSearch(filter.search);
+    const total = await this.repository.countDisposals(filter, search);
     const disposals = await this.repository.findDisposals(filter, {
       skip: (page - 1) * pageSize,
       take: pageSize,
-      categoryIds,
+      ...(search ? { search } : {}),
     });
 
     return {
@@ -27,13 +27,16 @@ export class ListManifestsUseCase {
     };
   }
 
-  private async resolveCategoryIds(search?: string): Promise<string[] | undefined> {
-    if (!search) return undefined;
+  private async resolveSearch(term?: string): Promise<DisposalSearch | undefined> {
+    if (!term) return undefined;
 
     const categories = await this.repository.listCategories();
-    return categories
-      .filter((category) => matchesDestinador(category.name, search))
-      .map((category) => category.id);
+    return {
+      term,
+      categoryIds: categories
+        .filter((category) => matchesCategory(category.name, term))
+        .map((category) => category.id),
+    };
   }
 
   private toManifestRow(disposal: DisposalRaw): ManifestRow {

@@ -13,12 +13,12 @@ import type {
 import { PointCategory } from "../../domain/entities/PointCategory";
 import type {
   UpdateCollectionPointMaterialSettings,
-  CollectionPointWriteData,
   CreateCollectionPointData,
   ICollectionPointRepository,
   ApplyCategoryChangesData,
   PointCategoryReviewData,
   ReviewCollectionPointData,
+  UpdateCollectionPointData,
 } from "../../domain/repositories/ICollectionPointRepository";
 import { activeHoursInclude, formatHours } from "./operating-hours.include";
 
@@ -195,7 +195,7 @@ export class PrismaCollectionPointRepository implements ICollectionPointReposito
     });
   }
 
-  async update(id: string, data: CollectionPointWriteData) {
+  async update(id: string, data: UpdateCollectionPointData) {
     const cooperative = data.cooperative;
     const updateData = {
       name: data.name,
@@ -213,7 +213,10 @@ export class PrismaCollectionPointRepository implements ICollectionPointReposito
       categories: {
         deleteMany: { categoryId: { notIn: data.categoryIds } },
         createMany: {
-          data: data.categoryIds.map((categoryId) => ({ categoryId })),
+          data: data.categoryIds.map((categoryId) => ({
+            categoryId,
+            approvalStatus: data.newCategoriesStatus,
+          })),
           skipDuplicates: true,
         },
       },

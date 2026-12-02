@@ -28,10 +28,15 @@ export interface PointDetail {
   longitude: number;
 }
 
+export interface DisposalSearch {
+  term: string;
+  categoryIds: string[];
+}
+
 export interface DisposalQueryOptions {
   skip?: number;
   take?: number;
-  categoryIds?: string[];
+  search?: DisposalSearch;
 }
 
 export interface CitizenReach {
@@ -43,7 +48,7 @@ export interface IReportRepository {
   listCategories(): Promise<CategoryOption[]>;
   listRegions(collectorId?: string): Promise<string[]>;
   findDisposals(filter: ReportFilter, options?: DisposalQueryOptions): Promise<DisposalRaw[]>;
-  countDisposals(filter: ReportFilter, categoryIds?: string[]): Promise<number>;
+  countDisposals(filter: ReportFilter, search?: DisposalSearch): Promise<number>;
   sumByCategory(filter: ReportFilter, categoryIds?: string[]): Promise<CategoryAggregate[]>;
   sumByPoint(filter: ReportFilter, categoryIds?: string[]): Promise<PointAggregate[]>;
   findPointsByIds(ids: string[]): Promise<PointDetail[]>;

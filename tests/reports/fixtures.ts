@@ -33,7 +33,12 @@ export interface WhereClause {
   disposedAt?: { gte?: Date; lt?: Date };
   status?: string;
   categoryId?: string | { in: string[] };
-  collectionPoint?: { is: { city?: { contains: string }; collectorId?: string } };
+  id?: { startsWith: string };
+  collectionId?: { startsWith: string };
+  collectionPoint?: {
+    is: { city?: { contains: string }; name?: { contains: string }; collectorId?: string };
+  };
+  OR?: WhereClause[];
 }
 
 export interface ReportWhere {
@@ -142,35 +147,48 @@ export const fixtureDisposals: FixtureDisposal[] = [
 export function applyFilters(rows: FixtureDisposal[], where: ReportWhere): FixtureDisposal[] {
   const clauses = where.AND ?? [];
 
-  return rows.filter((row) =>
-    clauses.every((clause) => {
-      if (clause.disposedAt) {
-        if (clause.disposedAt.gte && row.disposedAt < clause.disposedAt.gte) return false;
-        if (clause.disposedAt.lt && row.disposedAt >= clause.disposedAt.lt) return false;
-      }
+  return rows.filter((row) => clauses.every((clause) => matchesClause(row, clause)));
+}
 
-      if (clause.status && row.status !== clause.status) return false;
+function matchesClause(row: FixtureDisposal, clause: WhereClause): boolean {
+  if (clause.OR && !clause.OR.some((option) => matchesClause(row, option))) return false;
 
-      if (clause.categoryId) {
-        if (typeof clause.categoryId === "string") {
-          if (row.categoryId !== clause.categoryId) return false;
-        } else if (!clause.categoryId.in.includes(row.categoryId)) {
-          return false;
-        }
-      }
+  if (clause.id && !row.id.startsWith(clause.id.startsWith)) return false;
 
-      if (clause.collectionPoint?.is?.city?.contains) {
-        const term = clause.collectionPoint.is.city.contains.toLowerCase();
-        if (!row.collectionPoint.city.toLowerCase().includes(term)) return false;
-      }
+  if (clause.collectionId && !row.collectionId?.startsWith(clause.collectionId.startsWith)) {
+    return false;
+  }
 
-      if (clause.collectionPoint?.is?.collectorId) {
-        if (row.collectionPoint.collectorId !== clause.collectionPoint.is.collectorId) return false;
-      }
+  if (clause.collectionPoint?.is?.name?.contains) {
+    const term = clause.collectionPoint.is.name.contains.toLowerCase();
+    if (!row.collectionPoint.name.toLowerCase().includes(term)) return false;
+  }
 
-      return true;
-    }),
-  );
+  if (clause.disposedAt) {
+    if (clause.disposedAt.gte && row.disposedAt < clause.disposedAt.gte) return false;
+    if (clause.disposedAt.lt && row.disposedAt >= clause.disposedAt.lt) return false;
+  }
+
+  if (clause.status && row.status !== clause.status) return false;
+
+  if (clause.categoryId) {
+    if (typeof clause.categoryId === "string") {
+      if (row.categoryId !== clause.categoryId) return false;
+    } else if (!clause.categoryId.in.includes(row.categoryId)) {
+      return false;
+    }
+  }
+
+  if (clause.collectionPoint?.is?.city?.contains) {
+    const term = clause.collectionPoint.is.city.contains.toLowerCase();
+    if (!row.collectionPoint.city.toLowerCase().includes(term)) return false;
+  }
+
+  if (clause.collectionPoint?.is?.collectorId) {
+    if (row.collectionPoint.collectorId !== clause.collectionPoint.is.collectorId) return false;
+  }
+
+  return true;
 }
 
 // Mirrors countCitizensAtCollector: CONFIRMED disposals at one collector's points, by citizen.

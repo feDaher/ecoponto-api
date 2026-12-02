@@ -69,6 +69,28 @@ describe("GET /admin/audit-logs", () => {
     });
   });
 
+  it("skips AUDIT_LOG_VIEWED when the same admin already viewed the trail recently", async () => {
+    prisma.auditLog.findMany.mockResolvedValue([]);
+    prisma.auditLog.findFirst.mockResolvedValue({ id: "recent-view" });
+
+    const response = await request(app)
+      .get("/admin/audit-logs")
+      .query({ action: "ACCESS_DENIED" })
+      .set(bearer(Role.ADMIN));
+
+    await flushAudit();
+
+    expect(response.status).toBe(200);
+    expect(prisma.auditLog.findFirst).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        action: "AUDIT_LOG_VIEWED",
+        createdAt: { gte: expect.any(Date) },
+      }),
+      select: { id: true },
+    });
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
+  });
+
   it("requests one extra record to detect the next page", async () => {
     prisma.auditLog.findMany.mockResolvedValue([]);
 

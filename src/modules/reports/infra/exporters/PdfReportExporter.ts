@@ -73,7 +73,7 @@ export class PdfReportExporter implements IPdfReportExporter {
     doc.text(`Descartes no período: ${summary.totals.disposals}`);
     doc.text(`CO2 evitado (estimativa): ${ptNumber(summary.co2.avoidedKg, 2)} kg`);
     doc.text(`Árvores equivalentes: ${summary.co2.treesSaved}`);
-    doc.text(`Postos ativos monitorados: ${summary.activePoints.total}`);
+    doc.text(`Pontos ativos monitorados: ${summary.activePoints.total}`);
     doc.text(`Variação vs. período anterior (${summary.comparison.previousFrom}): ${variation}`);
     doc.moveDown(1);
   }
@@ -162,11 +162,21 @@ export class PdfReportExporter implements IPdfReportExporter {
   }
 
   private writeFooter(doc: PdfDocument, page: number, total: number): void {
+    const bottomMargin = doc.page.margins.bottom;
+    doc.page.margins.bottom = 0;
     doc
       .font("Helvetica")
       .fontSize(8)
       .fillColor("#666666")
-      .text("Auditado conforme NBR 16156:2013", 40, FOOTER_Y, { width: PAGE_WIDTH })
-      .text(`Página ${page} de ${total}`, 40, FOOTER_Y, { width: PAGE_WIDTH, align: "right" });
+      .text("Auditado conforme NBR 16156:2013", 40, FOOTER_Y, {
+        width: PAGE_WIDTH,
+        lineBreak: false,
+      })
+      .text(`Página ${page} de ${total}`, 40, FOOTER_Y, {
+        width: PAGE_WIDTH,
+        align: "right",
+        lineBreak: false,
+      });
+    doc.page.margins.bottom = bottomMargin;
   }
 }

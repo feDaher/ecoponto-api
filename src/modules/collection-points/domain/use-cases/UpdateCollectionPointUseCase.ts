@@ -1,6 +1,6 @@
 import { AppError } from "../../../../shared/errors/AppError";
 import { assertOwner } from "../../../../shared/security/access-policy";
-import type { Role } from "../../../../generated/prisma/enums";
+import { CollectionPointStatus, type Role } from "../../../../generated/prisma/enums";
 import type { CollectionPoint, CollectionPointDraft } from "../entities/CollectionPoint";
 import type { ICollectionPointRepository } from "../repositories/ICollectionPointRepository";
 import type { IWasteCategoryRepository } from "../../../waste-categories/domain/repositories/IWasteCategoryRepository";
@@ -38,6 +38,8 @@ export class UpdateCollectionPointUseCase {
       collectorId: existing.collectorId,
       locationSource: source,
       categoryIds,
+      newCategoriesStatus:
+        existing.status === CollectionPointStatus.APPROVED ? "PENDING" : "APPROVED",
     });
   }
 }

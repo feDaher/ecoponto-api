@@ -36,5 +36,6 @@ export interface ListAuditLogsParams {
 
 export interface IAuditLogRepository {
   record(entry: AuditEntry): Promise<void>;
+  hasRecentEntry(userId: string, action: string, since: Date): Promise<boolean>;
   findMany(params: ListAuditLogsParams): Promise<AuditLogRecord[]>;
 }

@@ -7,6 +7,7 @@ import type {
   CitizenReach,
   CategoryOption,
   DisposalQueryOptions,
+  DisposalSearch,
   IReportRepository,
   PointAggregate,
   PointDetail,
@@ -17,6 +18,7 @@ export class PrismaReportRepository implements IReportRepository {
   private buildWhere(
     filter: ReportFilter,
     categoryIds?: string[],
+    search?: DisposalSearch,
   ): Prisma.DisposalRecordWhereInput {
     const { gte, lt } = toUtcRange(filter.from, filter.to);
 
@@ -26,6 +28,7 @@ export class PrismaReportRepository implements IReportRepository {
         { status: filter.status ?? DisposalStatus.CONFIRMED },
         ...(filter.categoryId ? [{ categoryId: filter.categoryId }] : []),
         ...(categoryIds ? [{ categoryId: { in: categoryIds } }] : []),
+        ...(search ? [{ OR: this.searchConditions(search) }] : []),
         ...(filter.region
           ? [{ collectionPoint: { is: { city: { contains: filter.region } } } }]
           : []),
@@ -34,6 +37,18 @@ export class PrismaReportRepository implements IReportRepository {
           : []),
       ],
     };
+  }
+
+  private searchConditions(search: DisposalSearch): Prisma.DisposalRecordWhereInput[] {
+    const reference = search.term.replace(/^(MAN|DR)-/i, "").toLowerCase();
+
+    return [
+      { collectionPoint: { is: { name: { contains: search.term } } } },
+      ...(search.categoryIds.length > 0 ? [{ categoryId: { in: search.categoryIds } }] : []),
+      ...(reference.length >= 4
+        ? [{ id: { startsWith: reference } }, { collectionId: { startsWith: reference } }]
+        : []),
+    ];
   }
 
   async listCategories(): Promise<CategoryOption[]> {
@@ -61,7 +76,7 @@ export class PrismaReportRepository implements IReportRepository {
     options?: DisposalQueryOptions,
   ): Promise<DisposalRaw[]> {
     const rows = await prismaRead.disposalRecord.findMany({
-      where: this.buildWhere(filter, options?.categoryIds),
+      where: this.buildWhere(filter, undefined, options?.search),
       include: {
         category: true,
         collectionPoint: { include: { geolocation: true } },
@@ -90,9 +105,9 @@ export class PrismaReportRepository implements IReportRepository {
     }));
   }
 
-  async countDisposals(filter: ReportFilter, categoryIds?: string[]): Promise<number> {
+  async countDisposals(filter: ReportFilter, search?: DisposalSearch): Promise<number> {
     return prismaRead.disposalRecord.count({
-      where: this.buildWhere(filter, categoryIds),
+      where: this.buildWhere(filter, undefined, search),
     });
   }
 

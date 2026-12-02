@@ -19,6 +19,9 @@ export interface CollectionPointWriteData extends Omit<
   categoryIds: string[];
   operatingHours?: CollectionPointOperatingHours[];
 }
+export interface UpdateCollectionPointData extends CollectionPointWriteData {
+  newCategoriesStatus: "APPROVED" | "PENDING";
+}
 export interface CreateCollectionPointData extends CollectionPointWriteData {
   operatingHours: CollectionPointOperatingHours[];
 }
@@ -68,7 +71,7 @@ export interface PendingPointCategory {
 }
 export interface ICollectionPointRepository {
   create(data: CreateCollectionPointData): Promise<CollectionPoint>;
-  update(id: string, data: CollectionPointWriteData): Promise<CollectionPoint>;
+  update(id: string, data: UpdateCollectionPointData): Promise<CollectionPoint>;
   review(id: string, data: ReviewCollectionPointData): Promise<CollectionPoint>;
   findApprovedById(id: string): Promise<CollectionPoint | null>;
   findSummaryById(id: string): Promise<CollectionPointSummary | null>;

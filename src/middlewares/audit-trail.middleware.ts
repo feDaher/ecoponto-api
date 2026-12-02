@@ -5,11 +5,14 @@ import { PrismaAuditLogRepository } from "../modules/audit/infra/repositories/Pr
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const RESOURCE_ID_PARAMS = ["id", "collectionPointId", "categoryId"] as const;
+export const READ_AUDIT_WINDOW_MS = 30 * 60 * 1000;
 
 /**
  * Leituras não são auditadas por padrão. Uma rota cuja leitura precisa ser registrada
  * (ex.: consultar a própria trilha de auditoria, exigência da LGPD) declara a ação com
- * `auditRead(...)`, que só vira registro se a resposta for 2xx.
+ * `auditRead(...)`, que só vira registro se a resposta for 2xx. Para não poluir a trilha
+ * a cada filtro ou página, cada usuário gera no máximo um registro de leitura por ação
+ * dentro de `READ_AUDIT_WINDOW_MS`.
  */
 export function auditRead(action: AuditAction) {
   return (_req: Request, res: Response, next: NextFunction) => {
@@ -63,24 +66,31 @@ export function createAuditTrail(repository: IAuditLogRepository) {
         return;
       }
 
+      const userId = req.user.id;
       const route = req.route ? `${req.baseUrl}${req.route.path}` : null;
+      const entry = {
+        userId,
+        action,
+        method: req.method,
+        route,
+        resourceId: res.locals.auditResourceId ?? resolveResourceId(res.locals.requestParams),
+        statusCode: res.statusCode,
+      };
+      const isRead = action === res.locals.auditReadAction;
 
-      repository
-        .record({
-          userId: req.user.id,
+      const pending = isRead
+        ? repository
+            .hasRecentEntry(userId, action, new Date(Date.now() - READ_AUDIT_WINDOW_MS))
+            .then((recent) => (recent ? undefined : repository.record(entry)))
+        : repository.record(entry);
+
+      pending.catch((error: unknown) => {
+        console.error("[audit-trail] failed to record entry", {
           action,
-          method: req.method,
           route,
-          resourceId: res.locals.auditResourceId ?? resolveResourceId(res.locals.requestParams),
-          statusCode: res.statusCode,
-        })
-        .catch((error: unknown) => {
-          console.error("[audit-trail] failed to record entry", {
-            action,
-            route,
-            error: error instanceof Error ? error.message : "unknown error",
-          });
+          error: error instanceof Error ? error.message : "unknown error",
         });
+      });
     });
 
     next();
