@@ -124,39 +124,52 @@ async function findOrCreateFirebaseUser(email: string, displayName: string): Pro
 }
 
 async function main() {
+  // Em produção o seed só roda pelo deploy (SEED_ON_DEPLOY=true, ver scripts/deploy/start.mjs) e
+  // com SEED_PASSWORD definida, para nunca criar contas com a senha pública do README.
   if (process.env.NODE_ENV === "production") {
-    throw new Error("Refusing to run the seed with NODE_ENV=production");
+    if (process.env.SEED_ON_DEPLOY !== "true") {
+      throw new Error(
+        "Refusing to run the seed with NODE_ENV=production without SEED_ON_DEPLOY=true",
+      );
+    }
+    if (!customSeedPassword) {
+      throw new Error("SEED_PASSWORD is required to run the seed in production");
+    }
   }
 
-  await prisma.$transaction(async (tx) => {
-    for (const { name, description, label, wasteClass } of seedWasteCategories) {
-      const existing = await tx.wasteCategory.findUnique({
-        where: { name },
-      });
-
-      if (!existing) {
-        await tx.wasteCategory.create({
-          data: {
-            name,
-            description,
-            label,
-            wasteClass,
-          },
+  await prisma.$transaction(
+    async (tx) => {
+      for (const { name, description, label, wasteClass } of seedWasteCategories) {
+        const existing = await tx.wasteCategory.findUnique({
+          where: { name },
         });
 
-        continue;
-      }
+        if (!existing) {
+          await tx.wasteCategory.create({
+            data: {
+              name,
+              description,
+              label,
+              wasteClass,
+            },
+          });
 
-      await tx.wasteCategory.update({
-        where: { id: existing.id },
-        data: {
-          description,
-          ...(existing.label === null ? { label } : {}),
-          ...(existing.wasteClass === null ? { wasteClass } : {}),
-        },
-      });
-    }
-  });
+          continue;
+        }
+
+        await tx.wasteCategory.update({
+          where: { id: existing.id },
+          data: {
+            description,
+            ...(existing.label === null ? { label } : {}),
+            ...(existing.wasteClass === null ? { wasteClass } : {}),
+          },
+        });
+      }
+    },
+    // Banco remoto (TiDB Cloud) pode estar acordando: o padrão de 2 s para abrir a transação não basta.
+    { maxWait: 30_000, timeout: 60_000 },
+  );
 
   console.log(`✔ ${seedWasteCategories.length} waste categories`);
 

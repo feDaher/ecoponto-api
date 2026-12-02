@@ -29,7 +29,13 @@ services:
         value: "20000"
       - key: DB_POOL_ACQUIRE_TIMEOUT_MS
         value: "30000"
+      # Roda o seed a cada subida (categorias, contas iniciais e demonstração; só cria o que falta).
+      - key: SEED_ON_DEPLOY
+        value: "true"
       - key: DATABASE_URL
+        sync: false
+      # Senha das contas criadas pelo seed (12+ caracteres). Sem ela, o seed não roda em produção.
+      - key: SEED_PASSWORD
         sync: false
       # Endereço de produção da Vercel, sem barra no final.
       - key: CORS_ORIGINS

@@ -5,7 +5,8 @@
 //    aceita o JSON_TABLE das migrations da BE-16 e da BE-17 (elas só copiam dados antigos, que
 //    não existem num banco novo).
 // 2. Aplica as migrations pendentes (prisma migrate deploy).
-// 3. Inicia o servidor neste mesmo processo, para receber o SIGTERM do Render.
+// 3. Roda o seed, se SEED_ON_DEPLOY=true.
+// 4. Inicia o servidor neste mesmo processo, para receber o SIGTERM do Render.
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -106,5 +107,16 @@ if (!state.hasHistory && process.env.DB_BOOTSTRAP_FROM_SCHEMA === "true") {
 }
 
 runPrisma("migrate", "deploy");
+
+// 3. Seed opcional (SEED_ON_DEPLOY=true): categorias, contas iniciais e dados de demonstração.
+//    Pode rodar a cada subida, porque só cria o que falta e nunca muda senhas de contas existentes.
+//    Se falhar (ex.: Firebase fora do ar), a API sobe mesmo assim; o próximo deploy tenta de novo.
+if (process.env.SEED_ON_DEPLOY === "true") {
+  console.log("[deploy] Rodando o seed (SEED_ON_DEPLOY=true).");
+  const seed = spawnSync(process.execPath, ["dist/database/seed.js"], { stdio: "inherit" });
+  if (seed.status !== 0) {
+    console.error("[deploy] O seed falhou; a API vai subir mesmo assim. Veja o erro acima.");
+  }
+}
 
 await import("../../dist/server.js");
