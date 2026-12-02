@@ -133,8 +133,32 @@ describe("collection point category persistence", () => {
     // Kept links are not recreated, so their reception settings (BE-19) survive the resubmission.
     expect(updateCall.data.categories).toEqual({
       deleteMany: { categoryId: { notIn: ["category-glass"] } },
-      createMany: { data: [{ categoryId: "category-glass" }], skipDuplicates: true },
+      createMany: {
+        data: [{ categoryId: "category-glass", approvalStatus: "APPROVED" }],
+        skipDuplicates: true,
+      },
     });
+  });
+
+  it("sends categories added to an approved point to the admin as PENDING", async () => {
+    prisma.collectionPoint.findUnique.mockResolvedValue({
+      id: "point-1",
+      collectorId: users[Role.COLLECTOR].id,
+      status: "APPROVED",
+    });
+    prisma.wasteCategory.findMany.mockResolvedValue([activeCategories[1]]);
+    prisma.collectionPoint.update.mockResolvedValue(pointWithCategories(["GLASS"]));
+
+    const response = await request(app)
+      .put("/collection-points/point-1")
+      .set(bearer(Role.COLLECTOR))
+      .send({ ...pointEditBody, wasteCategories: ["GLASS"] });
+
+    expect(response.status).toBe(200);
+    const updateCall = prisma.collectionPoint.update.mock.calls[0][0];
+    expect(updateCall.data.categories.createMany.data).toEqual([
+      { categoryId: "category-glass", approvalStatus: "PENDING" },
+    ]);
   });
 
   it("only returns receiving categories in public search responses", async () => {
