@@ -172,6 +172,7 @@ Step-by-step guide (pt-BR): `deploy/VERCEL-RENDER.md`. The API ships as a Docker
 - **TLS**: the `DATABASE_URL` carries both `sslaccept=strict` (Prisma CLI) and `ssl=true` (mariadb driver); each tool ignores the other's parameter.
 - `FIREBASE_PRIVATE_KEY` is normalized in `env.ts` (surrounding quotes stripped, escaped line breaks expanded), because deploy panels and `docker --env-file` keep quotes that dotenv would remove.
 - The seed reads `SEED_PASSWORD` (at least 12 characters, never printed), so a public deploy does not keep the documented default password.
+- With `SEED_ON_DEPLOY=true` (set in `render.yaml`), `start.mjs` runs `node dist/database/seed.js` after `migrate deploy` on every boot (the seed is find-or-create, so this is idempotent). In production the seed runs only with `SEED_ON_DEPLOY=true` **and** `SEED_PASSWORD` set; a failing seed is logged and the API still starts. The daily cron job stays in-process (`server.ts`), so no separate worker is needed while there is one instance.
 - The web app calls the API directly with `NEXT_PUBLIC_API_URL` (baked at build time; `ecoponto-web/next.config.ts` fails the Vercel build when it is missing) under CORS (`CORS_ORIGINS` = the Vercel production URL). `TRUST_PROXY=1` behind Render.
 
 ### Prisma client generation

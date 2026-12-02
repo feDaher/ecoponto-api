@@ -112,19 +112,29 @@ No Render, em `ecoponto-api → Environment`, troque **`CORS_ORIGINS`** pelo end
 
 ## 6. Contas iniciais (seed)
 
-O seed cria as 11 categorias, as contas `admin@ecoponto.dev`, `coletor@ecoponto.dev` e `cidadao@ecoponto.dev` e os dados de demonstração (pontos em Manhuaçu, guias, avaliações).
+O seed cria as 11 categorias, as contas `admin@ecoponto.dev`, `coletor@ecoponto.dev` e `cidadao@ecoponto.dev` e os dados de demonstração (pontos em Manhuaçu, guias, avaliações). **Ele roda sozinho a cada deploy** (`SEED_ON_DEPLOY=true` no `render.yaml`), logo depois das migrations, e só cria o que falta: nada é duplicado e senhas de contas existentes não mudam.
 
-**Atenção:** a senha padrão do seed (`Ecoponto@123`) está escrita no README. Num site público, use uma senha forte com `SEED_PASSWORD`, senão qualquer pessoa entra como admin.
+**Atenção:** a senha padrão do seed (`Ecoponto@123`) está escrita no README. Em produção o seed **só roda com `SEED_PASSWORD`** (12 ou mais caracteres), que vira a senha das contas criadas.
 
-No seu computador, no PowerShell, na pasta `ecoponto-api` (com `npm install` feito):
+1. No Render, em `ecoponto-api → Environment`, confira se `SEED_ON_DEPLOY` = `true` e cadastre **`SEED_PASSWORD`** (o Blueprint pede ao criar o serviço; num serviço já criado, adicione à mão).
+2. Salve: a API reinicia e o log mostra `[deploy] Rodando o seed`, `✔ ADMIN admin@ecoponto.dev` … `Seed concluído`.
+3. Se aparecer `[deploy] O seed falhou; a API vai subir mesmo assim`, leia o erro logo acima (senha curta, Firebase errado…), corrija a variável e salve de novo.
+
+- O seed usa o Firebase cadastrado no Render. Se as contas já existirem nesse Firebase, elas mantêm a senha antiga; para trocar, use a tela de conta (troca de senha) ou o console do Firebase.
+- Para parar de rodar o seed, troque `SEED_ON_DEPLOY` para `false`.
+- O cron diário (horários desatualizados) roda dentro da própria API; não é preciso criar worker nem Cron Job no Render.
+
+### Rodar o seed pelo seu computador (opcional)
+
+No PowerShell, na pasta `ecoponto-api` (com `npm install` feito). Use aspas simples e a `DATABASE_URL` completa, com `?sslaccept=strict&ssl=true`; sem isso o TiDB recusa a conexão e o Prisma mostra `Unable to start a transaction in the given time`.
 
 ```powershell
-$env:DATABASE_URL = "<a mesma DATABASE_URL do passo 1.5>"
-$env:FIREBASE_PROJECT_ID = "<do passo 2>"
-$env:FIREBASE_CLIENT_EMAIL = "<do passo 2>"
-$env:FIREBASE_PRIVATE_KEY = "<do passo 2>"
-$env:FIREBASE_API_KEY = "<do passo 2>"
-$env:SEED_PASSWORD = "<senha forte, com 12 ou mais caracteres>"
+$env:DATABASE_URL = '<a mesma DATABASE_URL do Render>'
+$env:FIREBASE_PROJECT_ID = '<do passo 2>'
+$env:FIREBASE_CLIENT_EMAIL = '<do passo 2>'
+$env:FIREBASE_PRIVATE_KEY = '<do passo 2>'
+$env:FIREBASE_API_KEY = '<do passo 2>'
+$env:SEED_PASSWORD = '<senha forte, com 12 ou mais caracteres>'
 npx prisma generate
 npm run db:seed
 
@@ -133,7 +143,6 @@ Remove-Item Env:DATABASE_URL, Env:FIREBASE_PROJECT_ID, Env:FIREBASE_CLIENT_EMAIL
 ```
 
 - **Defina as quatro variáveis do Firebase.** As da janela têm prioridade sobre o `.env`; se faltar alguma, o seed usa as do `.env`, que são do projeto da turma, e cria as contas no lugar errado.
-- O seed só cria contas que ainda não existem e só define a senha na criação. Para trocar depois, use a tela de conta (troca de senha) ou o console do Firebase.
 
 ## 7. Manter a API acordada (UptimeRobot)
 
