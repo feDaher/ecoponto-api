@@ -76,6 +76,19 @@ enum PointCategoryDecision {
   REJECTED
 }
 
+enum CollectionPointSuggestionTopic {
+  ADDRESS
+  HOURS
+  MATERIALS
+  CONTACT
+  OTHER
+}
+
+enum CollectionPointSuggestionStatus {
+  OPEN
+  RESOLVED
+}
+
 model User {
   id                          String    @id @default(uuid())
   firebaseUid                 String    @unique
@@ -93,15 +106,17 @@ model User {
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
 
-  collectionPoints    CollectionPoint[]     @relation("CollectorPoints")
-  cooperativeProfile  CooperativeProfile?
-  reviewedPoints      CollectionPoint[]     @relation("ReviewedPoints")
-  collections         Collection[]
-  disposalRecords     DisposalRecord[]
-  reviews             Review[]
-  auditLogs           AuditLog[]
-  categoryReviews     PointCategoryReview[] @relation("PointCategoryReviewer")
-  materialWithdrawals MaterialWithdrawal[]
+  collectionPoints     CollectionPoint[]           @relation("CollectorPoints")
+  cooperativeProfile   CooperativeProfile?
+  reviewedPoints       CollectionPoint[]           @relation("ReviewedPoints")
+  collections          Collection[]
+  disposalRecords      DisposalRecord[]
+  reviews              Review[]
+  auditLogs            AuditLog[]
+  categoryReviews      PointCategoryReview[]       @relation("PointCategoryReviewer")
+  materialWithdrawals  MaterialWithdrawal[]
+  submittedSuggestions CollectionPointSuggestion[] @relation("SuggestionAuthor")
+  resolvedSuggestions  CollectionPointSuggestion[] @relation("SuggestionResolver")
 
   @@index([createdAt])
 }
@@ -139,6 +154,7 @@ model CollectionPoint {
   reviews             Review[]
   categoryReviews     PointCategoryReview[]
   materialWithdrawals MaterialWithdrawal[]
+  suggestions         CollectionPointSuggestion[]
 
   @@index([status, name])
   @@index([status, city, name])
@@ -165,6 +181,28 @@ model WasteCategory {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model CollectionPointSuggestion {
+  id                String                          @id @default(uuid())
+  collectionPointId String
+  submittedById     String?
+  topic             CollectionPointSuggestionTopic
+  message           String                          @db.VarChar(1000)
+  status            CollectionPointSuggestionStatus @default(OPEN)
+  resolvedById      String?
+  resolvedAt        DateTime?
+  createdAt         DateTime                        @default(now())
+  updatedAt         DateTime                        @updatedAt
+
+  collectionPoint CollectionPoint @relation(fields: [collectionPointId], references: [id], onDelete: Cascade)
+  submittedBy     User?           @relation("SuggestionAuthor", fields: [submittedById], references: [id], onDelete: SetNull)
+  resolvedBy      User?           @relation("SuggestionResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([collectionPointId, createdAt])
+  @@index([submittedById])
+  @@index([resolvedById])
 }
 
 model Waste {

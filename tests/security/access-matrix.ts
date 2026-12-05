@@ -35,6 +35,9 @@ export const ACCESS_MATRIX: Record<string, Access> = {
   "PATCH /admin/reviews/:id/hide": [ADMIN],
   "PATCH /admin/reviews/:id/unhide": [ADMIN],
   "DELETE /admin/reviews/:id": [ADMIN],
+  "POST /collection-points/:id/suggestions": [CITIZEN, COLLECTOR],
+  "GET /admin/suggestions": [ADMIN],
+  "PATCH /admin/suggestions/:id/resolve": [ADMIN],
 
   // Descartes / histórico de reciclagem (FE-16)
   "POST /disposals": [CITIZEN],
